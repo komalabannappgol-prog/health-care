@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Intelligent Disease Prediction System</title>
+<meta name="claude:search" content="An interactive operating system case study of a disease prediction web app on Linux, with a simulated symptom demo, CPU scheduling, memory, networking, security and systemd dashboards in navy and light blue.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap brand">
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>
+    <div><strong>Cambridge Institute of Technology</strong><span>Department of AI&amp;ML · Student case study</span></div>
+    <button id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+  </div>
+  <nav id="nav" class="wrap" aria-label="Sections">
+    <a href="#intro">Introduction</a><a href="#objectives">Objectives</a><a href="#demo">Live demo</a><a href="#request">Request path</a><a href="#cpu">CPU</a><a href="#memory">Memory</a><a href="#network">Network</a><a href="#security">Security</a><a href="#service">Service</a><a href="#conclusion">Conclusion</a>
+  </nav>
+</header>
+
+<div class="hero"><div class="wrap">
+  <h1>Intelligent Disease Prediction System <em>Operating System Internals</em></h1>
+  <p>See what Linux does between a patient choosing symptoms and a prediction appearing on screen.</p>
+  <a class="btn light" href="#demo">Try the live demo</a>
+  <svg class="pulse" viewBox="0 0 600 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30H180l15-18 20 38 18-46 16 26H380l12-12 14 24 12-12H600"/></svg>
+</div></div>
+
+<main class="wrap">
+
+<section id="intro">
+  <h2>Introduction: the system, layer by layer</h2>
+  <p>Select a layer. The Linux kernel is highlighted because it is the focus of this study.</p>
+  <div class="split"><div id="layers" class="stack"></div><div id="layerInfo" class="card info" aria-live="polite"></div></div>
+</section>
+
+<section id="objectives">
+  <h2>Objectives</h2>
+  <div class="grid">
+    <a class="card link" href="#request"><svg viewBox="0 0 24 24"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h8a3 3 0 000-6H9a3 3 0 010-6h8"/></svg><b>Trace a prediction request</b><span>Show how one request travels through the Linux kernel.</span></a>
+    <a class="card link" href="#cpu"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><b>Explain processes and memory</b><span>Show how workers, the scheduler and RAM run the Flask app and model.</span></a>
+    <a class="card link" href="#network"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><b>Explain networking</b><span>Show how sockets, ports and a reverse proxy deliver requests.</span></a>
+    <a class="card link" href="#security"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/></svg><b>Explain security and service</b><span>Show how OS security and systemd keep the app safe and running.</span></a>
+  </div>
+</section>
+
+<section id="demo">
+  <h2>Live demo: symptoms to sample prediction</h2>
+  <div class="warn"><b>Educational simulation only.</b> The result comes from a few hand-written rules, not a trained model. It is not medically validated and is not a diagnosis. Do not enter real patient information. If you feel unwell, see a doctor.</div>
+  <div class="split">
+    <form id="form" class="card">
+      <fieldset><legend>Select sample symptoms</legend><div id="symptoms" class="chips"></div></fieldset>
+      <p id="formMsg" role="alert"></p>
+      <button class="btn" id="predict" type="submit">Predict</button>
+      <button class="btn ghost" type="reset">Clear</button>
+    </form>
+    <div class="card">
+      <ol id="trace" class="trace"></ol>
+      <div class="bar"><i id="progress"></i></div>
+      <div id="result" aria-live="polite">Choose symptoms and press Predict.</div>
+    </div>
+  </div>
+</section>
+
+<section id="request">
+  <h2>Life of one prediction request</h2>
+  <p>Click any step, or play the whole journey.</p>
+  <ol id="steps" class="flow"></ol>
+  <div id="stepInfo" class="card info" aria-live="polite"></div>
+  <button class="btn" id="play">Play journey</button>
+</section>
+
+<section id="cpu">
+  <h2>Processes and CPU: workers share the CPU</h2>
+  <div class="grid">
+    <div class="card"><b>Processes</b><span>Each Gunicorn worker is a separate process with its own memory space.</span></div>
+    <div class="card"><b>Process ID (PID)</b><span>The kernel gives every process a unique number.</span></div>
+    <div class="card"><b>CPU scheduling</b><span>The scheduler picks which ready process runs next, then switches.</span></div>
+    <div class="card"><b>systemd</b><span>Starts the Gunicorn service and restarts it after a failure. Gunicorn's master process manages the workers.</span></div>
+  </div>
+  <div class="card panel">
+    <b>One CPU core (illustrative round-robin)</b>
+    <div id="workers" class="workers"></div>
+    <div id="timeline" class="timeline"></div>
+    <p id="cpuMsg" aria-live="polite"></p>
+    <button class="btn" id="run">Run scheduler</button> <button class="btn ghost" id="tick">Next time slice</button> <button class="btn ghost" id="cpuReset">Reset</button>
+  </div>
+</section>
+
+<section id="memory">
+  <h2>Memory and files: where the model and data live</h2>
+  <div class="grid">
+    <div class="card"><b>Virtual memory</b><span>Each process gets its own private address space, mapped to physical RAM.</span></div>
+    <div class="card"><b>Model in RAM</b><span>Loaded once before the workers are created (<code>--preload</code>), its pages can be shared.</span></div>
+    <div class="card"><b>Everything is a file</b><span>Data, model and logs are all read as files.</span></div>
+    <div class="card"><b>Page cache</b><span>Linux keeps recently read file data in spare RAM.</span></div>
+  </div>
+  <div class="split">
+    <div class="card"><b>Virtual memory to RAM</b>
+      <div class="toggle"><button id="pre" aria-pressed="true">With --preload</button><button id="nopre" aria-pressed="false">Without</button></div>
+      <div id="vm" class="vm"></div><p id="vmMsg"></p></div>
+    <div class="card"><b>Read the model file</b>
+      <div class="pipe"><span id="disk">Disk<br><small>model.pkl</small></span><span id="cache">Page cache<br><small id="cacheState">empty</small></span><span id="proc">Process</span></div>
+      <p id="readMsg" aria-live="polite">The first read has to go to disk.</p>
+      <button class="btn" id="read">Read file</button> <button class="btn ghost" id="drop">Empty cache</button></div>
+  </div>
+</section>
+
+<section id="network">
+  <h2>Networking: sockets, ports and the reverse proxy</h2>
+  <p>Click a box to learn its role, or send a request through.</p>
+  <div id="net" class="net"></div>
+  <div id="netInfo" class="card info" aria-live="polite"></div>
+  <button class="btn" id="send">Send request</button>
+  <div class="grid">
+    <div class="card"><b>Sockets and ports</b><span>A socket is an endpoint for communication. The port number routes data to the right process.</span></div>
+    <div class="card"><b>Reverse proxy</b><span>Nginx receives public requests and forwards them to Gunicorn.</span></div>
+  </div>
+  <div class="split">
+    <div class="card"><b>What can someone on the network read?</b>
+      <div class="toggle"><button id="http" aria-pressed="false">HTTP</button><button id="https" aria-pressed="true">HTTPS</button></div>
+      <pre id="wire"></pre></div>
+    <div class="card"><b>Firewall: try a port from outside</b><div id="ports" class="toggle"></div><p id="portMsg" aria-live="polite">Ports 22, 80 and 443 stay open. Choose one to test.</p></div>
+  </div>
+</section>
+
+<section id="security">
+  <h2>Security enforced by the OS</h2>
+  <p>Click a card to see an example.</p>
+  <div id="secCards" class="grid three"></div>
+  <div class="card panel"><b>Permission check: who can read the patient data file?</b>
+    <p><code>-rw------- appuser patients.csv</code> (sample file, no real data)</p>
+    <div id="users" class="toggle"></div><p id="permMsg" aria-live="polite">Choose a user.</p></div>
+</section>
+
+<section id="service">
+  <h2>Running it as a service</h2>
+  <div class="split">
+    <div>
+      <pre class="code">[Service]
+User=appuser
+WorkingDirectory=/opt/disease-app
+ExecStart=/opt/disease-app/venv/bin/gunicorn app:app
+Restart=on-failure</pre>
+      <p>Example unit from the presentation (illustrative). To start at boot, a real unit also needs the lines below and <code>systemctl enable disease-app</code>.</p>
+      <pre class="code">[Install]
+WantedBy=multi-user.target</pre>
+    </div>
+    <div class="card"><b>Service simulator</b>
+      <p id="status" class="status" aria-live="polite"></p>
+      <button class="btn" id="crash">Crash the app</button> <button class="btn ghost" id="reboot">Reboot server</button>
+      <p><code>journalctl -u disease-app</code></p><pre id="log" class="code log"></pre></div>
+  </div>
+  <div class="grid">
+    <div class="card"><b>Starts at boot</b><span>An enabled service is started by systemd during boot.</span></div>
+    <div class="card"><b>Restarts on failure</b><span><code>Restart=on-failure</code> brings the app back after a crash.</span></div>
+    <div class="card"><b>Logs</b><span><code>journalctl -u disease-app</code> shows the service's messages.</span></div>
+    <div class="card"><b>cgroups limits</b><span>Cap CPU and memory. Move the sliders.</span>
+      <label for="cpuq">CPU quota</label><input type="range" id="cpuq" min="10" max="100" value="50" step="10">
+      <label for="memq">Memory limit</label><input type="range" id="memq" min="256" max="2048" value="512" step="256">
+      <code id="limits"></code></div>
+  </div>
+</section>
+
+<section id="conclusion">
+  <h2>Conclusion: key takeaways</h2>
+  <div class="grid three">
+    <div class="card take"><i>1</i><b>The OS runs it all</b><span>Every request passes through the kernel.</span></div>
+    <div class="card take"><i>2</i><b>Tune for the host</b><span>Match workers and memory to the server.</span></div>
+    <div class="card take"><i>3</i><b>Keep it supervised</b><span>systemd, logs and limits keep it running.</span></div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap">
+  <strong>Cambridge Institute of Technology · Department of AI&amp;ML</strong>
+  <p>Shreedhar (1CD25AI114) · Sindu CR (1CD25AI118) · Sowmya MN (1CD25AI120) · Suman Kumari Shah (1CD25AI122)</p>
+  <p>Educational case study. Not a medical tool.</p>
+  <a href="#intro">Back to top</a>
+</div></footer>
+<script src="script.js"></script>
+</body>
+</html>
